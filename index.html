@@ -48,8 +48,115 @@
       </ul>
       <p class="reading-text">Festival, sedi ed eventi sono inventati per questa esercitazione. Non rappresentano un evento reale.</p>
     </section>
-  </main>
 
-  <footer class="site-footer"><div class="container"><p>Segnale · Progetto didattico · Festival immaginario</p></div></footer>
+    <section class="content-section" aria-labelledby="titolo-notizie">
+      <p class="eyebrow">Dalla città</p>
+      <h2 id="titolo-notizie">Notizie da Torino</h2>
+      <p id="stato-notizie" class="reading-text" aria-live="polite">Caricamento delle notizie in corso...</p>
+      <ul id="lista-notizie" class="address-list" hidden></ul>
+      <p class="credits">Notizie dal feed RSS di <a href="https://www.ansa.it/piemonte/" target="_blank" rel="noopener noreferrer">ANSA Piemonte</a>. I contenuti appartengono ad ANSA.</p>
+    </section>
+    
+  </main>
+  
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script>
+    const URL_NOTIZIE_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRmTuPKKuq1KElLG0HOSw4winRFV9nLTgY8MGSR5EFitNybgO-Pa8Pexap9HvYVgCMmpg67qAkP4YBS/pub?gid=596080822&single=true&output=csv';
+
+    function formattaDataNotizia(valoreData) {
+      if (!valoreData) return '';
+      const testoPulito = String(valoreData).trim();
+      let data = new Date(testoPulito);
+
+      // Gestisce anche l'eventuale formato italiano GG/MM/AAAA o GG-MM-AAAA
+      if (Number.isNaN(data.getTime())) {
+        const matchIT = testoPulito.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        if (matchIT) {
+          data = new Date(Number(matchIT[3]), Number(matchIT[2]) - 1, Number(matchIT[1]));
+        }
+      }
+
+      if (Number.isNaN(data.getTime())) {
+        return testoPulito;
+      }
+
+      const formattata = data.toLocaleDateString('it-IT', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+      return formattata.charAt(0).toUpperCase() + formattata.slice(1);
+    }
+
+    function caricaCSV(url) {
+      return new Promise((resolve, reject) => {
+        Papa.parse(url, {
+          download: true,
+          header: true,
+          skipEmptyLines: true,
+          complete: (risultato) => {
+            if (risultato.errors && risultato.errors.length > 0 && risultato.data.length === 0) {
+              reject(new Error('Errore nella lettura del CSV delle notizie'));
+            } else {
+              resolve(risultato.data);
+            }
+          },
+          error: (errore) => reject(errore)
+        });
+      });
+    }
+
+    async function caricaNotizie() {
+      const statoEl = document.getElementById('stato-notizie');
+      const listaEl = document.getElementById('lista-notizie');
+
+      try {
+        const righe = await caricaCSV(URL_NOTIZIE_CSV);
+        const notizie = Array.isArray(righe)
+          ? righe.filter(n => n.titolo && n.link).slice(0, 5)
+          : [];
+
+        if (notizie.length === 0) {
+          statoEl.textContent = 'Nessuna notizia disponibile al momento.';
+          return;
+        }
+
+        notizie.forEach(notizia => {
+          const item = document.createElement('li');
+
+          if (notizia.data) {
+            const pData = document.createElement('p');
+            pData.className = 'event-meta';
+            pData.textContent = formattaDataNotizia(notizia.data);
+            item.appendChild(pData);
+          }
+
+          const titolo = document.createElement('h3');
+          const link = document.createElement('a');
+          link.href = notizia.link.trim();
+          link.textContent = notizia.titolo.trim();
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          titolo.appendChild(link);
+
+          item.appendChild(titolo);
+          listaEl.appendChild(item);
+        });
+
+        statoEl.hidden = true;
+        listaEl.hidden = false;
+      } catch (errore) {
+        statoEl.hidden = false;
+        listaEl.hidden = true;
+        statoEl.textContent = 'Notizie da Torino al momento non disponibili.';
+      }
+    }
+
+    caricaNotizie();
+  </script>
+
+   <footer class="site-footer"><div class="container"><p>Segnale · Progetto didattico · Festival immaginario</p></div></footer>
+
 </body>
 </html>
